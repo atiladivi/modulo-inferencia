@@ -2503,7 +2503,8 @@ const EXEMPLO = {"entrega": {"avaliacao_id": "3b9e6f2a-8c41-4d7e-a5b2-91c0d4e7f5
 /* v1.63.0 (07/11/2026): desconto de oferta do laudo (dados 1.35.0, formulário v97) aplicado ao VU e ao valor total das ofertas. */
 /* v1.63.1 (07/11/2026): painel lateral (Modelo e Avaliando) com altura e topo medidos na tela, com o tamanho de tela de 80/90%; VU e valor total anunciados com duas casas. */
 /* v1.63.2 (27/11/2026): PDF juntado com outro arquivo (ex.: laudo + LIC no iLovePDF): os dados do laudo saem da cópia presa às páginas, como na Central 3.2.0 (Fv75) (a que confere com o rodapé, quando há mais de uma). */
-const INF_VERSAO = "1.63.2";
+/* v1.63.3 (27/11/2026): campos do Avaliando — o texto digitado não é mais trocado pelo número lido a cada redesenho (com a aba Resultado aberta, a v1.44.0 redesenha o card a cada tecla: "286," sumia e "286.67" virava "28667"); vírgula ou ponto no fim conta como o número sem eles. */
+const INF_VERSAO = "1.63.3";
 Object.assign(TX, {
   X3: { r: "x³", f: v => v * v * v, ok: v => true, cresc: 1 },
   INV_X3: { r: "1/x³", f: v => 1 / (v * v * v), ok: v => v !== 0, cresc: -1 },
@@ -4218,7 +4219,7 @@ function ligar() {
     if (t.id === "mult") { S.mult = t.value; return recalcular(true); }
   });
   let tm;
-  document.addEventListener("input", e => { const t = e.target; if (t.dataset.aval !== undefined) { S.dados.aval[t.dataset.aval] = numeroBR(t.value); clearTimeout(tm); tm = setTimeout(() => recalcular("sem-painel"), 250); } });
+  document.addEventListener("input", e => { const t = e.target; if (t.dataset.aval !== undefined) { S.dados.aval[t.dataset.aval] = numeroBR(String(t.value).trim().replace(/[.,]$/, ""));   /* v1.63.3: "286," = 286 enquanto digita */ clearTimeout(tm); tm = setTimeout(() => recalcular("sem-painel"), 250); } });
 }
 document.addEventListener("DOMContentLoaded", () => { ligar(); });
 const BASE_TSR_B64 = "SEVBREVSVFMtU2lzcmVnAAEAAAAHAAAAAgAAAAIAAAAGAAAAAgAAAAIAAAACAAAAACwudgEAAAABAAAAAgAAAAIAAAAASU5GT01PREVMTzAAVGVzdGUAMDIvMTAvMjAyNiAyMDo0OToyMwAwAABMADAwADAwAB4eAAAAAAAAAAAAAECamZmZmZmpPwAAAAAAAAhAAABWQVJJQVZFSVMBVGVzdGUyAAMrAQIAAAAAAAABVGVzdGUAAysBAgAAAAABAABEQURPUwEAAAAAAAAAAAAAAAAAAAAAAAAR8PQaAJCe/gLA8xoA6pOBAAAAQVZBTElBQ0FPX1JFTEFUT1JJTwAAAAAAAAAAAAAAAAYAAAAAAAAAAABTSU1VTEFDT0VTAAAAAAABAAAA";
@@ -15095,7 +15096,7 @@ document.addEventListener("keydown", e => {
 const desenharPainel1320 = desenharPainel;
 desenharPainel = function () {
   const pn = $("#painel"), at = document.activeElement;
-  const foco = at && at.dataset && at.dataset.aval !== undefined && pn && pn.contains(at) ? { k: at.dataset.aval, a: at.selectionStart, b: at.selectionEnd } : null;
+  const foco = at && at.dataset && at.dataset.aval !== undefined && pn && pn.contains(at) ? { k: at.dataset.aval, a: at.selectionStart, b: at.selectionEnd, v: at.value } : null;   // v1.63.3: v = texto como digitado
   const det0 = $("#painel details.av-fora"); if (det0) S.avForaAberto = det0.open;
   const rol = pn ? pn.scrollTop : 0;
   desenharPainel1320();
@@ -15103,7 +15104,7 @@ desenharPainel = function () {
   painelCalcDep();
   if (foco) {
     const el = $(`#painel [data-aval="${CSS.escape(foco.k)}"]`);
-    if (el) { const d = el.closest("details"); if (d && !d.open) d.open = true; el.focus({ preventScroll: true }); try { if (foco.a !== null) el.setSelectionRange(foco.a, foco.b); } catch (er) { } }
+    if (el) { const d = el.closest("details"); if (d && !d.open) d.open = true; if (typeof foco.v === "string") el.value = foco.v; el.focus({ preventScroll: true }); try { if (foco.a !== null) el.setSelectionRange(foco.a, foco.b); } catch (er) { } }
   }
   if (pn) pn.scrollTop = rol;
 };
