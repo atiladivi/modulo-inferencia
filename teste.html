@@ -1198,6 +1198,32 @@ function lerArquivosEmbutidos(doc) {
   visitar(ef);
   return out;
 }
+/* v1.63.2 (Central 3.2.0, Fv75): cópia dos dados presa às páginas (anotação FileAttachment oculta).
+   "Juntar PDF" (iLovePDF, Ghostscript) perde os arquivos do documento e mantém as anotações das páginas.
+   Devolve { nome: [{ bytes, paginas: [1, 2…] }] }, uma entrada por conteúdo diferente. */
+function lerDadosDasPaginas(doc) {
+  const L = PDFLib, N = n => L.PDFName.of(n), out = {}, mesmo = (a, b) => a.length === b.length && a.every((x, j) => x === b[j]);
+  doc.getPages().forEach((pg, i) => {
+    let an; try { an = pg.node.lookup(N("Annots")); } catch (e) { return; }
+    if (!(an instanceof L.PDFArray)) return;
+    for (let k = 0; k < an.size(); k++) {
+      try {
+        const a = an.lookup(k);
+        if (!(a instanceof L.PDFDict) || a.lookup(N("Subtype")) !== N("FileAttachment")) continue;
+        const fs = a.lookup(N("FS")); if (!(fs instanceof L.PDFDict)) continue;
+        const nome = decodificarPdfString(fs.lookup(N("UF")) || fs.lookup(N("F")));
+        const efd = fs.lookup(N("EF")); if (!(efd instanceof L.PDFDict)) continue;
+        const st = efd.lookup(N("F")) || efd.lookup(N("UF")); if (!st) continue;
+        const bytes = st instanceof L.PDFRawStream ? L.decodePDFRawStream(st).decode() : st.getContents();
+        const lista = out[nome] || (out[nome] = []);
+        let e = lista.find(x => mesmo(x.bytes, bytes));
+        if (!e) lista.push(e = { bytes, paginas: [] });
+        if (!e.paginas.includes(i + 1)) e.paginas.push(i + 1);
+      } catch (e) { /* anotação ilegível */ }
+    }
+  });
+  return out;
+}
 /* Texto desenhado em cada página (operadores Tj), para ler o rodapé impresso. */
 function textoDaPagina(doc, pagina) {
   let bruto = "";
@@ -1538,6 +1564,17 @@ async function abrirPdf(nomeArquivo, bytes) {
   r.meta = { titulo: doc.getTitle() || "", assunto: doc.getSubject() || "", palavras: doc.getKeywords() || "", criador: doc.getCreator() || "", autor: doc.getAuthor() || "" };
   const emb = lerArquivosEmbutidos(doc);
   r.embutidos = Object.keys(emb); r.emb = emb;   // v1.12.0: o arquivo do modelo (formulário v50) é lido depois, se o laudo o informar
+  // v1.63.2: PDF juntado com outro (ex.: laudo + LIC): os dados ficam só na cópia presa às páginas. Vale a que confere com o rodapé.
+  if (!emb[NOME_JSON_LAUDO]) {
+    let dp = {}; try { dp = lerDadosDasPaginas(doc); } catch (e) { console.warn("cópia das páginas ilegível", e); }
+    const cs = dp[NOME_JSON_LAUDO] || [];
+    if (cs.length) {
+      const textos = doc.getPages().map(pg => textoDaPagina(doc, pg));
+      let melhor = null, nm = -1;
+      for (const c of cs) { const cc = codigoCurto(await sha256Hex(c.bytes)), n = textos.filter(t => t.includes(cc)).length; if (n > nm) { melhor = c; nm = n; } }
+      emb[NOME_JSON_LAUDO] = melhor.bytes; r.dadosDasPaginas = { paginas: melhor.paginas, copias: cs.length };
+    }
+  }
   if (!emb[NOME_JSON_LAUDO]) {
     r.erros.push(`Este PDF não contém os dados do laudo para conferência automática. Só laudos finalizados no formulário “Laudo de Avaliação” podem ser analisados aqui. Um PDF “impresso” de novo ou gerado como versão de trabalho perde os dados embutidos.`);
     return r;
@@ -1549,6 +1586,7 @@ async function abrirPdf(nomeArquivo, bytes) {
   r.hash = await sha256Hex(jb);
   // Verificações de integridade
   const v = r.verif = conferirRodape(doc, r.hash, (r.json.entrega || {}).revisao);
+  v.juntado = !!r.dadosDasPaginas;   // v1.63.2
   v.schema = r.json.schema === SCHEMA_LAUDO;
   v.schemaVersao = r.json.schema_version || "";
   v.schemaConhecido = VERSOES_SCHEMA_CONHECIDAS.includes(v.schemaVersao);
@@ -2464,7 +2502,8 @@ const EXEMPLO = {"entrega": {"avaliacao_id": "3b9e6f2a-8c41-4d7e-a5b2-91c0d4e7f5
 /* v1.62.0 (29/10/2026): configuração da Busca em três colunas, uma por nível (1 Todas · 2 Atendem à NBR · 3 Passam nos testes). */
 /* v1.63.0 (07/11/2026): desconto de oferta do laudo (dados 1.35.0, formulário v97) aplicado ao VU e ao valor total das ofertas. */
 /* v1.63.1 (07/11/2026): painel lateral (Modelo e Avaliando) com altura e topo medidos na tela, com o tamanho de tela de 80/90%; VU e valor total anunciados com duas casas. */
-const INF_VERSAO = "1.63.1";
+/* v1.63.2 (27/11/2026): PDF juntado com outro arquivo (ex.: laudo + LIC no iLovePDF): os dados do laudo saem da cópia presa às páginas, como na Central 3.2.0 (Fv75) (a que confere com o rodapé, quando há mais de uma). */
+const INF_VERSAO = "1.63.2";
 Object.assign(TX, {
   X3: { r: "x³", f: v => v * v * v, ok: v => true, cresc: 1 },
   INV_X3: { r: "1/x³", f: v => 1 / (v * v * v), ok: v => v !== 0, cresc: -1 },
@@ -2739,6 +2778,7 @@ function carregarDeLaudo(j, nome, verif, exemplo, opc) {
   else if (mod.dados_utilizados && mod.total_dados && mod.dados_utilizados < mod.total_dados) S.avisos.push(`O laudo declara ${mod.dados_utilizados} de ${mod.total_dados} dados utilizados, mas não informa quais foram excluídos. Desabilite na aba Dados os dados que o avaliador retirou para reproduzir o modelo.`);
   if (verif && !verif.integro) S.avisos.unshift("Atenção: os dados embutidos neste PDF não conferem com o documento impresso.");
   if (verif && verif.protegido) S.avisos.push("PDF protegido pela plataforma de assinatura: lido em memória, sem alterar o arquivo.");
+  if (verif && verif.juntado) S.avisos.push("PDF juntado com outro arquivo: os dados do laudo foram lidos da cópia gravada nas páginas.");
   if (verif && verif.schemaSituacao === "MAIS_NOVO") S.avisos.push(`O laudo usa um formato de dados mais novo (${verif.schemaVersao}) que o conhecido por esta versão; a leitura pode ser parcial.`);
   if (ajustadas.length) S.avisos.push(`A transformação declarada no laudo não se aplica aos dados de ${ajustadas.join(", ")}: foi trocada por x. Confira com a equação do laudo.`);
   if (dummies.length) S.avisos.push(`${dummies.join(", ")}: “Dummies / códigos” (formulário antigo) foi lida como x, com o tipo informado da variável.`);
@@ -17767,7 +17807,7 @@ abaRevisao = function () {
     // R07: avisos de leitura normais (PDF protegido, modelo do anexo, variáveis fora do modelo) são informativos
     box.querySelectorAll(".rev-conf .checks li").forEach(li => {
       const ck = li.querySelector(".ck.w"); if (!ck) return;
-      if (/^(PDF protegido|Modelo carregado do arquivo anexado|Variáveis não habilitadas no SisDEA)/.test(li.textContent.replace(/^\s*!\s*/, "").trim())) { ck.className = "ck i"; ck.textContent = "i"; }
+      if (/^(PDF protegido|PDF juntado com outro arquivo|Modelo carregado do arquivo anexado|Variáveis não habilitadas no SisDEA)/.test(li.textContent.replace(/^\s*!\s*/, "").trim())) { ck.className = "ck i"; ck.textContent = "i"; }
     });
     const rev = box.querySelector(".rev");
     (rev || box).insertAdjacentHTML("afterbegin", fraseRev1410(box));
@@ -19891,7 +19931,7 @@ const ICO1460 = {
   j: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="var(--alerta)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M10 2.4 18.4 17H1.6z"/><path d="M10 7.8v4"/><path d="M10 14.4h.01" stroke-width="2.4"/></svg>',
   ok: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="10" cy="10" r="8.1"/><path d="m6.4 10.2 2.5 2.5 4.8-5"/></svg>'
 };
-const LEITURA1460 = /^(PDF protegido|O laudo usa um formato de dados mais novo|Modelo carregado do arquivo anexado|Variáveis não habilitadas no SisDEA|“.+” reconhecida como a outra dependente)/;
+const LEITURA1460 = /^(PDF protegido|PDF juntado com outro arquivo|O laudo usa um formato de dados mais novo|Modelo carregado do arquivo anexado|Variáveis não habilitadas no SisDEA|“.+” reconhecida como a outra dependente)/;
 const PROMOVE1460 = /^(\d+ de \d+ dados do arquivo não foram encontrados|Os dados do arquivo não puderam ser casados|O laudo declara \d+ de \d+ dados utilizados)/;
 {
   const p0 = pontos1420, CACHE = new WeakMap();
