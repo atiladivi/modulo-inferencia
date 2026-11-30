@@ -2355,7 +2355,7 @@ async function importarPlanilha(abas, nome) {
       const ind = W.col.filter(x => x.papel === "IND"), dC = W.col.find(x => x.papel === "DEP"), aC = W.col.find(x => x.papel === "ALT");
       const cands = W.col.filter(x => x.c.numerica && x !== dC && x !== aC && (x.papel === "IND" || /^area/.test(norm(x.c.nome))));
       const nDes = W.an.corpo.filter((l, k) => k !== W.iAv && dadoDesabilitadoW(W, l)).length;
-      corpo = `<p class="small" style="margin:0">As variáveis começam em <b>x</b> e a dependente em <b>y</b>. Depois de criar, use <b>Análise › Busca de Modelos</b> para escolher as transformações. ${nDes ? `<b>${nDes}</b> dado(s) marcado(s) com * começam desabilitados.` : ""}</p>
+      corpo = `<p class="small" style="margin:0">As variáveis começam em <b>x</b> e a dependente em <b>y</b>. Depois de criar, use a aba <b>Busca</b> para escolher as transformações. ${nDes ? `<b>${nDes}</b> dado(s) marcado(s) com * começam desabilitados.` : ""}</p>
         <div class="grid2" style="gap:14px">
           <div class="fld"><span>Variável dependente para começar</span>${aC ? `<select class="inp" data-dsel>${opt([[dC.c.nome, nomeSemAst(dC.c.nome)], [aC.c.nome, nomeSemAst(aC.c.nome)]], dC.c.nome)}</select><span class="small muted" style="font-weight:400">A outra fica na tabela de dados e pode virar a dependente depois, no cartão Modelo.</span>` : `<b>${esc(nomeSemAst(dC.c.nome))}</b>`}</div>
           <div class="fld"><span>Categoria e variável base</span><div style="display:flex;gap:6px"><select class="inp mini" data-ncat>${opt(Object.entries(CAT_NOME), W.cat)}</select><select class="inp mini" data-nbase ${W.cat === "na" ? "disabled" : ""}>${opt([["", "—"], ...cands.map(x => [x.c.nome, nomeSemAst(x.c.nome)])], W.base)}</select></div>${W.baseRazao ? `<span class="small muted" style="font-weight:400">${esc(nomeSemAst(W.baseRazao))} fecha valor total ÷ área = valor unitário.</span>` : ""}</div>
@@ -2505,7 +2505,9 @@ const EXEMPLO = {"entrega": {"avaliacao_id": "3b9e6f2a-8c41-4d7e-a5b2-91c0d4e7f5
 /* v1.63.2 (27/11/2026): PDF juntado com outro arquivo (ex.: laudo + LIC no iLovePDF): os dados do laudo saem da cópia presa às páginas, como na Central 3.2.0 (Fv75) (a que confere com o rodapé, quando há mais de uma). */
 /* v1.63.3 (27/11/2026): campos do Avaliando — o texto digitado não é mais trocado pelo número lido a cada redesenho (com a aba Resultado aberta, a v1.44.0 redesenha o card a cada tecla: "286," sumia e "286.67" virava "28667"); vírgula ou ponto no fim conta como o número sem eles. */
 /* v1.64.0 (29/11/2026): aba Dados como planilha (selecionar coluna, linha e intervalo; Ctrl+C e Ctrl+V; menu do botão direito; Shift+clique nas caixas; duplo clique no código; largura das informativas) e correções do teste da aba Dados (colar com código repetido, "*" no código, "Área" → X1 Área, Estimado pela moda, datas dd/mm/aaaa). */
-const INF_VERSAO = "1.64.0";
+/* v1.64.1 (29/11/2026): correções dos agentes de teste (cálculos e uso): transformações pela equação "VU = e^(…)", critério declarado no laudo, provável desconto de oferta, revisão automática (grau e base do laudo, impede citados, motivo de nenhum alternativo e rever sinais) e textos com o menu antigo. */
+/* v1.64.2 (29/11/2026): Salvar direto do menu (.sda, .tsr, Excel; "Mais opções…"), sem a caixa do mínimo de dados na Busca, Revisão automática enxuta e Ajuda com o menu atual. */
+const INF_VERSAO = "1.64.2";
 Object.assign(TX, {
   X3: { r: "x³", f: v => v * v * v, ok: v => true, cresc: 1 },
   INV_X3: { r: "1/x³", f: v => 1 / (v * v * v), ok: v => v !== 0, cresc: -1 },
@@ -6041,7 +6043,7 @@ async function abrirBusca() {
   const extraTy = ult.ty || !TY[S.dep.tr] || S.dep.tr === "PEND" || DIALOGO_BUSCA_TY.includes(S.dep.tr) ? [] : [S.dep.tr];
   const txIni = ult.tx || DIALOGO_BUSCA_TX.concat(extraTx), tyIni = ult.ty || DIALOGO_BUSCA_TY.concat(extraTy);
   const notaExtra = extraTx.length || extraTy.length ? `<p class="small muted" style="margin:0">Marcadas também as do modelo atual: <b>${esc(extraTx.map(t => TX[t].r).concat(extraTy.map(t => TY[t].r)).join(", "))}</b>, para ele entrar na comparação.</p>` : "";
-  const corpo = `<p class="small" style="margin:0">A busca testa modelos com os dados habilitados e guarda os que atendem à NBR 14653-2 (até ${fmtNumAuto(BUSCA_LIMITE)}). O resultado fica em Análise › Busca avançada, onde dá para ordenar, filtrar e aplicar.</p>
+  const corpo = `<p class="small" style="margin:0">A busca testa modelos com os dados habilitados e guarda os que atendem à NBR 14653-2 (até ${fmtNumAuto(BUSCA_LIMITE)}). O resultado fica na aba Busca, onde dá para ordenar, filtrar e aplicar.</p>
     <div id="b-avisos"></div>
     <div class="fld"><span>O que a busca escolhe</span><div class="opcoes">
       <label><input type="radio" name="bmodo" value="transf" ${modo0 === "transf" ? "checked" : ""}>Só transformações (variáveis do modelo)</label>
@@ -6063,7 +6065,7 @@ async function abrirBusca() {
       <div class="fld"><span>Grau mínimo de significância (regressores e modelo)</span><div class="opcoes gr-opcoes">${GRAU_MIN_OP.map(([g, t, l, q]) => `<label><input type="radio" name="bgr" value="${g}" ${g === (ult.grau || "II") ? "checked" : ""}><span><b>${t}</b><small>${l}</small><small>${q}</small></span></label>`).join("")}</div></div>
       <div class="fld"><span>Outras condições</span>
         <label class="chk"><input type="checkbox" id="b-sinal" ${ult.sinal ? "checked" : ""}> Exigir sinais coerentes (onde o sinal esperado foi definido)</label>
-        <label class="chk"><input type="checkbox" id="b-nmin" ${ult.nMin === false ? "" : "checked"}> Exigir o mínimo de dados da norma (3 × variáveis)</label>
+        <label class="chk" hidden><input type="checkbox" id="b-nmin" checked> Exigir o mínimo de dados da norma (3 × variáveis)</label>
         <label class="chk"><input type="checkbox" id="b-cod" ${ult.cod ? "checked" : ""}> Variar também códigos e qualitativas <span class="small muted">(as dicotômicas ficam como estão)</span></label>
         <label class="chk">VIF máximo <select class="inp mini" id="b-vif">${[[0, "sem limite"], [10, "10"], [5, "5"]].map(([k, t]) => `<option value="${k}" ${(ult.vifMax || 0) === k ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
     </div>
@@ -7256,7 +7258,7 @@ function cartaoConferir() {
     if (lido) corpo += lido.outerHTML;
     tc.innerHTML = "";
   } catch (e) { corpo = `<p class="small muted">${esc(e.message)}</p>`; }
-  corpo = corpo.replace(/Comparação › Voltar à referência/g, "Modelo › Comparação › Voltar à referência").replace(/Ajuste na etapa Explorar/g, "Ajuste na Análise");
+  corpo = corpo.replace(/Comparação › Voltar à referência/g, "Modelo › Comparação › Voltar à referência").replace(/Ajuste na etapa Explorar/g, "Ajuste no modelo");
   const aberto = S.confAberta || st[0] === "e";
   return `<details class="card card-in rev-conf" ${aberto ? "open" : ""}><summary><b>Conferir reprodução</b><span class="chip ${st[0]}">${st[0] === "ok" ? "✓ " : st[0] === "n" ? "" : "! "}${esc(st[1])}</span></summary><div class="rev-conf-c">${corpo}</div></details>`;
 }
@@ -7278,7 +7280,7 @@ abaRevisao = function () {
   // cada correção aparece uma vez: a primeira ocorrência tem "Aplicar"; as outras, "ver ajuste"
   const vistos = new Set();
   const fixHtml = a => { const i = D.alts.indexOf(a); if (vistos.has(i)) return `<li class="rev-fix rev-ref"><span class="small">${esc(a.rot)}</span><button class="btn-link" data-ver-aj="${i}">ver ajuste ↑</button></li>`; vistos.add(i); return linhaAjuste(R, a).replace('<li class="rev-fix">', `<li class="rev-fix" id="aj-${i}">`); };
-  const probHtml = (p, nv) => `<div class="rev-prob rev-${nv}"><div class="rev-pt"><b>${esc(p.titulo)}</b><span class="small">${esc(p.det)} ${p.extra}</span></div>${p.fixes.length ? `<ul class="rev-fixes">${p.fixes.map(fixHtml).join("")}</ul>` : nv !== "a" ? `<span class="small muted">Nenhum ajuste isolado resolve. Combine mudanças na <button class="btn-link" data-acao="busca">busca avançada</button> (Análise).</span>` : ""}</div>`;
+  const probHtml = (p, nv) => `<div class="rev-prob rev-${nv}"><div class="rev-pt"><b>${esc(p.titulo)}</b><span class="small">${esc(p.det)} ${p.extra}</span></div>${p.fixes.length ? `<ul class="rev-fixes">${p.fixes.map(fixHtml).join("")}</ul>` : nv !== "a" ? `<span class="small muted">Nenhum ajuste isolado resolve. Combine mudanças na <button class="btn-link" data-acao="busca">Busca</button>.</span>` : ""}</div>`;
   const grupos = [["e", "Impede o enquadramento"], ["w", "Rebaixa o grau"]];
   let probs = grupos.map(([nv, tit]) => { const P = D.probs.filter(p => p.nivel === nv); if (!P.length) return ""; return `<h4 class="rev-h rev-${nv}">${tit} <span class="small muted">(${P.length})</span></h4><div class="rev-lista">${P.map(p => probHtml(p, nv)).join("")}</div>`; }).join("");
   const PA = D.probs.filter(p => p.nivel === "a");
@@ -7344,13 +7346,12 @@ abrirSalvar = function () {
 abrirAjuda = function () {
   ui.modal("Como funciona", `<div class="ajuda">
     <h4>Abrir</h4><p><b>Laudo:</b> só o Volume 1 traz os dados; o PDF assinado é lido sem alterar o arquivo. <b>TS-Sisreg:</b> modelo .tsr; o relatório .rtf não traz os dados, mas aberto junto com o .tsr serve para conferir. <b>SisDEA:</b> modelo .sda e relatórios em Excel (.xls) e PDF. <b>Planilha:</b> .xlsx ou .csv (uma linha por dado, nomes na primeira linha, linha <b>AVALIANDO</b> com o imóvel avaliado), ou colar do Excel. As planilhas da Central e da Base de Laudos são reconhecidas com as transformações e os sinais esperados.</p>
-    <h4>A tela</h4><p>O cabeçalho escolhe uma de três utilidades: <b>Revisão</b>, <b>Análise</b> e <b>Resultados</b>. A faixa do topo (estimativa, valor total, R² ajustado, dados e graus da NBR) é a mesma nas três e mostra sempre o modelo atual. O indicador “N pontos” junta os alertas do modelo e a diferença em relação ao arquivo; cada item leva à aba certa. <b>Salvar como…</b> grava em Excel, no .tsr do TS-Sisreg ou no .sda do SisDEA, a partir de qualquer origem.</p>
-    <h4>Revisão</h4><p>A ferramenta abre aqui, em três passos com “Próximo” (dá para voltar a qualquer um):</p>
-    <p><b>1. Diagnóstico.</b> Primeiro, <b>conferir a reprodução</b>: o modelo do arquivo foi refeito aqui? (arquivo × calculado, causas prováveis e o que foi lido). Depois, a situação do recebido (e só o que mudou no atual), o que impede os graus III e II e os problemas por gravidade: o que impede o enquadramento e o que rebaixa o grau ficam abertos; os pontos de atenção e os indícios de amostra filtrada ficam fechados, com a contagem. Cada correção aparece uma vez, com o efeito calculado antes de aplicar; quando outro problema tem a mesma correção, aparece “ver ajuste”. Ctrl+Z desfaz.</p>
-    <p><b>2. Equações alternativas.</b> O mesmo passo 3 da Contraprova: busca própria com todos os dados, outliers persistentes e até 3 equações ao lado da referência, com “Aplicar” em cada uma.</p>
-    <p><b>3. Entrega.</b> Os modelos comparados em versão curta (graus, erro fora do ajuste e VU, com “Usar”), a <b>adequação</b> por validação cruzada (cada dado sai do ajuste uma vez; selo Boa até 10%, Regular até 20%, Fraca acima), a <b>relevância</b> das variáveis no VU do avaliando, a faixa de valor, o texto para o avaliador (pedido de ajustes ou parecer) e o relatório de revisão em Word ou para imprimir em PDF.</p>
-    <h4>Análise</h4><p>Para mexer no modelo, com o painel <b>Modelo</b> (incluir ou retirar variáveis, transformações, tipo, sinal esperado, + Nova variável, Sanear…) e <b>Avaliando</b>. Abas: <b>Variáveis</b> (comportamento e gráficos), <b>Dados</b> (habilitar, editar com clique: Enter confirma, Tab vai ao lado, Esc cancela; + Novo dado; o que veio do arquivo não é apagado, só desabilitado), <b>Testes</b> (resíduos, Cook, normalidade, correlações) e <b>Busca avançada</b>. A busca testa as transformações das variáveis do modelo ou também quais variáveis entram (obrigatórias, candidatas ou fora), em as melhores transformações por variável ou o passo a passo quando há mais de 5 milhões de combinações (1 milhão com saneamento), em paralelo nos núcleos do computador, e pode sanear cada modelo com uma regra fixa.</p>
-    <h4>Resultados</h4><p>O valor e as comparações, com o painel <b>Valor adotado</b> (régua dentro do campo de arbítrio) e <b>Avaliando</b>. Abas: <b>Resultado</b> (equação, coeficientes, estimativa), <b>NBR 14653-2</b> (graus de fundamentação, itens estatísticos, e de precisão) e <b>Comparação</b>: a comparação com a referência (o arquivo ou um modelo fixado: “Fixar o modelo atual como referência” e “Voltar à referência”) e a tabela completa de até 3 modelos lado a lado, com “Usar”, ✕ e “Adicionar”.</p>
+    <h4>A tela</h4><p>O menu tem <b>Modelo</b>, <b>Dados</b>, <b>Testes</b>, <b>Busca</b> e <b>Revisão</b>. A faixa do topo (estimativa, IC, valor total, R² ajustado, dados e graus da NBR) fica sempre visível e mostra o modelo atual. O selo ao lado da equação diz se o modelo reproduz o arquivo (✓ laudo ou ≠) e quantos pontos impedem; cada ponto leva ao lugar certo. <b>Salvar</b> grava o projeto (.inferencia), o .sda, o .tsr e o Excel; ↶ e ↷ desfazem e refazem (Ctrl+Z, Ctrl+Y).</p>
+    <h4>Modelo</h4><p>Painel <b>Modelo</b> (variáveis, transformações, tipo, sinal esperado, + Nova variável, Sanear…) e <b>Avaliando</b>. Abas: <b>Equação e valor</b>, <b>Gráficos</b>, <b>NBR 14653-2</b> e <b>Comparação</b> (com o laudo ou com um modelo fixado como referência: “Fixar o atual como referência” e “Voltar à referência”).</p>
+    <h4>Dados</h4><p>A tabela funciona como planilha: clique edita (Enter confirma, Tab vai ao lado, Esc cancela); clique no nome seleciona a coluna (a seta ↕ ordena), clique no código seleciona a linha, arrastar seleciona um bloco; Ctrl+C copia para o Excel e Ctrl+V cola. A caixa habilita ou desabilita o dado (Shift+clique faz um intervalo); duplo clique no código abre os detalhes. <b>+ Dados</b>: novo dado e colar do Excel. O que veio do arquivo não é apagado, só desabilitado.</p>
+    <h4>Testes</h4><p>Normalidade, homocedasticidade, outliers, influência (Cook e DFFITS), colinearidade, micronumerosidade e autocorrelação, com os gráficos e a simulação de retirada de cada dado.</p>
+    <h4>Busca</h4><p>Testa as transformações e quais variáveis entram (obrigatórias, candidatas ou fora). O resultado vem em três níveis: todas, as que atendem à NBR (significância, teste F, quantidade de dados e micronumerosidade) e as que passam nos testes. “Aplicar este modelo” leva a equação para o topo; Ctrl+Z volta.</p>
+    <h4>Revisão</h4><p><b>Diagnóstico</b> (conferir a reprodução, o que impede e o que rebaixa o grau), <b>Equações alternativas</b> e <b>Entrega</b> (texto para o avaliador e relatório de revisão); a <b>Contraprova</b>; e a <b>Revisão automática</b>, que roda ao abrir, grava o relatório (.txt) para o agente do Copilot e só pergunta quando não tem como seguir.</p>
     <h4>Critério da estimativa</h4><p>Com ln(y), a estimativa central pode ser pela <b>moda</b> (padrão, como o TS-Sisreg), pela <b>mediana</b> ou pela <b>média</b>, no seletor do topo. O intervalo de confiança acompanha o critério, como no SisDEA e no TS-Sisreg (na moda, os limites da mediana × e<sup>−s²</sup>); por isso a amplitude em % e o grau de precisão não mudam com o critério.</p>
     <p class="small muted" style="margin-top:14px">Tudo é calculado no navegador; nenhum dado sai do computador. Ferramenta de apoio à análise: não substitui o laudo nem a responsabilidade técnica do avaliador. Versão ${esc(INF_VERSAO)}.</p></div>`, [{ txt: "Fechar", cls: "btn-primary", valor: true }], true);
 };
@@ -7647,8 +7648,8 @@ abaDiagnostico = function () {
 const abaNbr110 = abaNbr;
 abaNbr = function () {
   const h = abaNbr110(), T = testesModelo(); if (!T) return h;
-  return `${h}<div class="card card-in ts-nbr"><h3>Pressupostos da regressão<span class="sp"></span><button class="btn-link" data-aba="diag">Análise › Testes ›</button></h3>${listaResumoTestes(resumoTestes(T).filter(x => x.tit !== "Micronumerosidade"), false)}
-    <p class="small muted" style="margin:6px 0 0">A NBR 14653-2 pede a verificação dos pressupostos (normalidade, homocedasticidade, ausência de colinearidade e de pontos influentes; a autocorrelação aparece só como informação) e da micronumerosidade (que está na lista acima). Os detalhes, gráficos e a simulação de retirada de cada dado ficam em Análise › Testes.</p></div>`;
+  return `${h}<div class="card card-in ts-nbr"><h3>Pressupostos da regressão<span class="sp"></span><button class="btn-link" data-aba="diag">Testes ›</button></h3>${listaResumoTestes(resumoTestes(T).filter(x => x.tit !== "Micronumerosidade"), false)}
+    <p class="small muted" style="margin:6px 0 0">A NBR 14653-2 pede a verificação dos pressupostos (normalidade, homocedasticidade, ausência de colinearidade e de pontos influentes; a autocorrelação aparece só como informação) e da micronumerosidade (que está na lista acima). Os detalhes, gráficos e a simulação de retirada de cada dado ficam na aba Testes.</p></div>`;
 };
 /* Relatório de revisão: os novos testes entram nas verificações */
 const itensVerificacao110 = itensVerificacao;
@@ -7965,7 +7966,7 @@ abrirAjuda = function () {
   abrirAjuda110();
   const a = ui.modalEl && $(".ajuda", ui.modalEl), ult = a && a.querySelector("p.small.muted:last-child"); if (!ult) return;
   ult.insertAdjacentHTML("beforebegin", `<h4>Salvar e continuar depois</h4><p>A sessão fica salva neste navegador a cada mudança: na página inicial, <b>Retomar</b> volta à mesma utilidade e aba, com os dados habilitados, valores editados, comparação, texto para o avaliador, identificação do relatório, valor adotado, alternativas (recalculadas ao abrir) e o desfazer. Só uma sessão fica guardada; abrir outro arquivo a substitui. <b>Salvar projeto</b> baixa um arquivo <b>.inferencia</b> para guardar, levar para outro computador ou enviar a alguém; para continuar, abra-o como qualquer outro arquivo.</p>
-    <h4>Testes da norma</h4><p>Em <b>Análise › Testes</b>: normalidade (Shapiro-Wilk, Kolmogorov-Smirnov com a correção de Lilliefors e Jarque-Bera, com histograma e gráfico QQ), homocedasticidade (Breusch-Pagan e resíduos contra o estimado e contra cada variável), autocorrelação (Durbin-Watson na ordem do valor estimado e de cada variável), VIF por variável, influência (alavancagem, resíduo studentizado externo, DFFITS, Cook e a estimativa do avaliando sem cada dado) e micronumerosidade das dicotômicas e códigos (até 30 dados, 3 por categoria; de 31 a 100, 10% arredondado para cima; acima de 100, 10), com o efeito de cada categoria. Descumprir a micronumerosidade impede o enquadramento: o grau de fundamentação fica “—”, o Diagnóstico mostra em “Impede o enquadramento” e as Alternativas e a Busca avançada descartam o modelo. O resumo aparece também em Modelo › NBR 14653-2 e no relatório de revisão.</p>
+    <h4>Testes da norma</h4><p>Na aba <b>Testes</b>: normalidade (Shapiro-Wilk, Kolmogorov-Smirnov com a correção de Lilliefors e Jarque-Bera, com histograma e gráfico QQ), homocedasticidade (Breusch-Pagan e resíduos contra o estimado e contra cada variável), autocorrelação (Durbin-Watson na ordem do valor estimado e de cada variável), VIF por variável, influência (alavancagem, resíduo studentizado externo, DFFITS, Cook e a estimativa do avaliando sem cada dado) e micronumerosidade das dicotômicas e códigos (até 30 dados, 3 por categoria; de 31 a 100, 10% arredondado para cima; acima de 100, 10), com o efeito de cada categoria. Descumprir a micronumerosidade impede o enquadramento: o grau de fundamentação fica “—”, o Diagnóstico mostra em “Impede o enquadramento” e as Alternativas e a Busca avançada descartam o modelo. O resumo aparece também em Modelo › NBR 14653-2 e no relatório de revisão.</p>
     <h4>Entradas suspeitas</h4><p>Antes da regressão, a ferramenta procura dados duplicados, valor unitário que não confere com valor total ÷ área (diferença acima de 1%) e valores 10 vezes acima ou abaixo da mediana. Aparecem no Diagnóstico, nos alertas do topo e na aba Dados (⚠ e filtro “Suspeitos”). Desabilitar por ali registra o motivo.</p>
     <h4>Explicações</h4><p>Passe o mouse (ou toque) sobre o nome de uma estatística — R² ajustado, Cook, significância, VIF… — para ver uma explicação curta.</p>`);
 };
@@ -10205,7 +10206,7 @@ function abaConformidade() {
     const eV = row.id.includes(":"), celulas = dois ? `${cfCelula(row.cells[C[0].k], false, eV)}${cfSeta(row, C)}${cfCelula(row.cells[C[1].k], false, eV)}` : cfCelula(row.cells[C[0].k], false, eV);
     const manual = C.some(c => row.cells[c.k] && row.cells[c.k].chave) ? C.map(c => { const x = row.cells[c.k]; if (!x || x.contra || !x.chave) return ""; return `<div class="cf-marca"><span class="small">${dois ? esc(c.nome) + ": " : ""}${row.id === "4.faixa" ? "os pontos máximos e mínimos fazem sentido?" : "a curva faz sentido?"}</span><button class="btn btn-sm ${x.marca === "ok" ? "btn-ok" : ""}" data-cf-marca="${esc(x.chave)}" data-v="ok">Confere</button><button class="btn btn-sm ${x.marca === "e" ? "btn-danger-solid" : "btn-danger"}" data-cf-marca="${esc(x.chave)}" data-v="e">Não confere</button>${x.marca ? `<button class="btn-link small" data-cf-marca="${esc(x.chave)}" data-v="">limpar</button>` : ""}</div>`; }).join("") : "";
     const det = C.map(c => { const x = row.cells[c.k]; if (!x || !x.det) return ""; return `<p class="cf-det-l">${dois ? `<b>${esc(c.nome)}:</b> ` : ""}${x.det}</p>`; }).join("");
-    const lnkIr = row.ir ? `<button class="btn-link" data-aba="${row.ir}">ver em ${esc({ dados: "Análise › Dados", diag: "Análise › Testes", variaveis: "Análise › Variáveis", resultado: "Modelo › Equação e valor", nbr: "Modelo › NBR 14653-2", revisao: "Revisão › Diagnóstico" }[row.ir] || row.ir)} ›</button>${dois || C[0].k === "rec" && !C[0].igual ? '<span class="small muted"> (mostra o modelo atual)</span>' : ""}` : "";
+    const lnkIr = row.ir ? `<button class="btn-link" data-aba="${row.ir}">ver em ${esc({ dados: "Dados", diag: "Testes", variaveis: "Modelo › Gráficos", resultado: "Modelo › Equação e valor", nbr: "Modelo › NBR 14653-2", revisao: "Revisão › Diagnóstico" }[row.ir] || row.ir)} ›</button>${dois || C[0].k === "rec" && !C[0].igual ? '<span class="small muted"> (mostra o modelo atual)</span>' : ""}` : "";
     const limTxt = row.rev ? ` <button class="btn-link small" data-cf-acao="lim-abrir">limite do revisor: ${fmtNumAuto(L[row.rev])}${row.rev === "tolNorm" ? " p.p." : "%"}${row.rev === "rr" ? `, ${rrModoTxt(L.rrModo)}` : ""} ✎</button>` : "";
     return `<details class="cf-it ${visivel(row) ? "" : "cf-oc"}" id="cf-${esc(row.id.replace(/[^\w.-]/g, "_"))}" data-cf-id="${esc(row.id)}" ${aberto ? "open" : ""}><summary class="cf-row ${dois ? "dois" : ""}">
         <div class="cf-tit"><b title="${esc(row.tit)}">${esc(row.id.includes(":") ? nomeCurto(row.tit) : row.tit)}</b>${row.regra ? `<span class="cf-i1570" tabindex="0" title="${esc(row.regra)}" aria-label="Regra: ${esc(row.regra)}">i</span>` : ""}</div>
@@ -14957,9 +14958,8 @@ function abaRA() {
   const respTxt = [r.grau ? `Grau ${["", "I", "II", "III"][r.grau]} declarado` : "", r.crit ? `critério ${r.crit} (informado)` : "", r.base !== undefined ? (r.base ? `base ${r.base} (informada)` : "sem base (informado)") : "", r.sinais ? Object.entries(r.sinais).map(([v, s]) => `${v} ${s > 0 ? "+" : s < 0 ? "−" : "sem expectativa"}`).join(", ") : "", r.reproOk ? "seguir sem conferir a reprodução" : ""].filter(Boolean).join(" · ");
   const botoes = S.ra.rodando ? `<span class="ra-prog"><span class="ra-spin" aria-hidden="true"></span><span class="small" id="ra-prog-t">${esc(S.ra.prog)}</span></span>`
     : `<div class="ra-bts"><button class="btn ${E ? "" : "btn-primary"}" data-ra-acao="rodar">${E ? "Rodar de novo" : "Rodar a revisão"}</button>${S.ra.txt ? `<button class="btn btn-primary" data-ra-acao="baixar">Baixar relatório (.txt)</button><button class="btn" data-ra-acao="copiar">Copiar</button>` : ""}</div>`;
-  let h = `<div class="card card-in ra-topo"><div><h3>Revisão automática</h3>
-    <span class="small">Refaz o modelo do arquivo, audita os dados, investiga as exclusões do autor, busca e compara modelos alternativos e grava o relatório (.txt) para o agente do Copilot. Só pergunta quando não tem como seguir; o resto decide pela regra e registra no diário.</span>
-    <span class="small muted ra-mod">Modelo: <b>${esc(Mx.arquivo)}</b> · ${esc(Mx.dep.nome)} · ${nAt} de ${Mx.linhas.length} dados habilitados. Usa o modelo como chegou no arquivo: o que for alterado na Análise não entra.</span>
+  let h = `<div class="card card-in ra-topo"><div><h3>Revisão automática<span class="ra-i1642" tabindex="0" title="Refaz o modelo do arquivo, audita os dados, investiga as exclusões do autor, busca e compara modelos alternativos e grava o relatório (.txt) para o agente do Copilot. Só pergunta quando não tem como seguir; o resto decide pela regra e registra no diário.">i</span></h3>
+    <span class="small muted ra-mod">Modelo: <b>${esc(Mx.arquivo)}</b> · ${esc(Mx.dep.nome)} · ${nAt} de ${Mx.linhas.length} dados habilitados. Usa o modelo como chegou no arquivo: o que for alterado depois de abrir não entra.</span>
     ${respTxt ? `<span class="small muted ra-mod">Respostas: ${esc(respTxt)} <button class="btn-link" data-ra-acao="respostas">alterar</button></span>` : ""}</div>
     <div class="ra-topo-r">${botoes}</div></div>`;
   if (S.ra.erro) h += `<div class="banner e"><span class="bi">!</span><div><b>A revisão automática parou</b><span class="small">${esc(S.ra.erro)}</span></div><span></span></div>`;
@@ -15491,7 +15491,7 @@ abaRA = function () {
   if (!S.dados || !S.lido) return h;
   const nAlt = raAlteracoes().length, f = raFonte();
   const sel = `<span class="small muted ra-mod ra-fonte">Partir de: <label><input type="radio" name="ra-fonte" value="atual" ${f === "atual" ? "checked" : ""}> modelo atual${nAlt ? ` (${nAlt} alteração(ões) em relação ao arquivo)` : " (igual ao arquivo)"}</label> <label><input type="radio" name="ra-fonte" value="arquivo" ${f === "arquivo" ? "checked" : ""}> arquivo como chegou</label></span>`;
-  h = h.replace(/ Usa o modelo como chegou no arquivo: o que for alterado na Análise não entra\.<\/span>/, f === "atual" ? " Parte do modelo atual, com o que foi alterado na Análise; a reprodução e o valor do laudo seguem do arquivo.</span>" + sel : " Usa o modelo como chegou no arquivo: o que for alterado na Análise não entra.</span>" + sel);
+  h = h.replace(/ Usa o modelo como chegou no arquivo: o que for alterado depois de abrir não entra\.<\/span>/, f === "atual" ? " Parte do modelo atual, com o que foi alterado depois de abrir; a reprodução e o valor do laudo seguem do arquivo.</span>" + sel : " Usa o modelo como chegou no arquivo: o que for alterado depois de abrir não entra.</span>" + sel);
   h = h.replace("Refaz o modelo do arquivo,", f === "atual" ? "Refaz o modelo atual," : "Refaz o modelo do arquivo,");
   const E = S.ra.E;
   if (E && S.ra.txt && !S.ra.rodando) {
@@ -15789,7 +15789,7 @@ const raChaveSemAval = L => L.map(x => x.col).join("|");
 async function raPedirAval(L, paraRodar) {
   const corpo = `<p style="margin-top:0">Estas variáveis ficam <b>fora da busca</b> de modelos alternativos porque o avaliando não tem valor${L.some(x => x.zero) ? " (o 0 conta como campo em branco quando nenhum dado da amostra tem 0)" : ""}. Preencha as que você souber para que possam ser testadas.</p>
     <div class="ra-sa">${L.map((x, i) => `<label class="ra-sa-l"><span><b>${esc(x.col)}</b><span class="small muted">amostra: ${fmtV(x.min)} a ${fmtV(x.max)}</span></span><input class="inp num" id="ra-sa-${i}" inputmode="decimal" placeholder="valor do avaliando"></label>`).join("")}</div>
-    <p class="small muted" style="margin:8px 0 0">Os valores vão para o avaliando do modelo atual (como na Análise) e aparecem no relatório entre as alterações. Os campos deixados em branco seguem fora da busca.</p>`;
+    <p class="small muted" style="margin:8px 0 0">Os valores vão para o avaliando do modelo atual (como no cartão Avaliando) e aparecem no relatório entre as alterações. Os campos deixados em branco seguem fora da busca.</p>`;
   const ler = bg => { const o = {}; L.forEach((x, i) => { const t = $(`#ra-sa-${i}`, bg).value.trim(); if (t) { const n = numeroBR(t); if (Number.isFinite(n)) o[x.col] = n; } }); return o; };
   const bts = paraRodar
     ? [{ txt: "Rodar sem elas", cls: "btn-ghost", valor: { acao: "sem" } }, { txt: "Preencher e rodar", cls: "btn-primary", valor: bg => ({ acao: "rodar", vals: ler(bg) }) }]
@@ -19142,6 +19142,7 @@ function cabecalho1450() {
         <span class="sv-h1450">Exportar</span>
         <button type="button" role="menuitem" class="sv-i1450" data-sv1450="xlsx"><b>Planilha do Excel (.xlsx)</b><span>Resumo, regressores e dados com estimados</span></button>
         <button type="button" role="menuitem" class="sv-i1450" data-sv1450="relsda"><b>Relatório no formato do SisDEA (.xlsx)</b><span>As abas que o SisDEA exporta</span></button>
+        <button type="button" role="menuitem" class="sv-i1450" data-sv1450="mais"><b>Mais opções…</b><span>Escolher o formato e a variável base do SisDEA</span></button>
       </div></span>`);
   }
   estadoHist1450();
@@ -22289,6 +22290,252 @@ body.rs-on1640{cursor:col-resize!important;user-select:none}
 .menu1640 button:hover,.menu1640 button:focus{background:#f0f4f9;outline:none}
 .menu1640 button[disabled]{color:var(--ink-3);cursor:default;background:none}
 .menu1640 hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+</style>`);
+
+
+/* =====================================================================
+   v1.64.1 (29/11/2026) — correções dos agentes de teste (Teste_calculos_v1.64.0 e Teste_uso_v1.64.0)
+   K1  Laudo com "VU = e^(…)" e transformações declaradas diferentes: o Módulo usa as transformações da equação
+       (ln(y) e as de cada variável) e avisa. Caso: Laudo 1 R00 (formulário antigo declarava y e eˣ).
+   K2  Critério da estimativa declarado no laudo (inferencia.estimativa = MODA/MEDIANA/MÉDIA) passa a valer na
+       conferência (antes "critério não identificado" → mediana).
+   K3  Conferência: quando o laudo fica 4% a 30% abaixo do calculado, perto de um múltiplo de 5%, e os dados não trazem
+       desconto de oferta, a causa provável aponta o desconto (mesmo com R² diferente). Caso: 260167988 R00 e R03.
+   U1  Revisão automática: o grau de fundamentação vem do laudo (não pergunta).
+   U2  Revisão automática: os "impede" do Diagnóstico que a revisão trata como achado são citados (seção 3 e quadro).
+   U3  Revisão automática sem alternativo válido: mostra por que os modelos caíram e, quando o sinal esperado lido do
+       arquivo derruba a maioria, oferece "Rever sinais esperados" (refaz a revisão com o sinal informado).
+   U4  Revisão automática: a variável base é a do valor total do Módulo, quando os dados não a deduzem.
+   U5  Textos com o menu antigo ("Análise ›") trocados pelos nomes atuais (feito direto no código).
+   ===================================================================== */
+const ROM1641 = { I: 1, II: 2, III: 3 };
+const CRIT_LAUDO1641 = { MODA: "moda", MEDIANA: "mediana", MEDIA: "media", "MÉDIA": "media" };
+
+/* ---------- K1 e K2: leitura do laudo ---------- */
+function transfPelaEquacao1641(j) {
+  const m = j && j.metodologia && j.metodologia.mcddm; if (!m || !m.modelo || !m.modelo.equacao) return null;
+  const eq = String(m.modelo.equacao).replace(/−/g, "-").replace(/\s+/g, " ").trim();
+  const x = eq.match(/^([^=]+)=\s*e\s*\^\s*\((.+)\)\s*$/i);
+  if (!x) return null;                                  // só a forma "VU = e^(…)", que é ln(y) escrito pela exponencial
+  const vars = (m.variaveis || []).filter(v => v && v.nome);
+  const cols = vars.map(v => ({ nome: `${v.codigo ? v.codigo + " " : ""}${v.nome}`, numerica: true, v }));
+  const r = lerEquacao(`ln(${x[1].trim()}) = ${x[2]}`, cols);
+  if (!r || r.erro || r.nao.length || !r.termos.length || r.trY !== "LN_Y") return null;
+  const porNome = new Map(cols.map(c => [c.nome, c.v]));
+  const mud = [];
+  const depAnt = m.modelo.transformacao_dependente;
+  if (depAnt !== "LN_X" && depAnt !== "LN_Y") mud.push(`${m.modelo.variavel_dependente || "dependente"}: ${TY[depAnt === "X" ? "Y" : depAnt] ? TY[depAnt === "X" ? "Y" : depAnt].r : depAnt || "?"} → ln(y)`);
+  const usadas = new Set();
+  r.termos.forEach(t => {
+    const v = porNome.get(t.col); if (!v) return; usadas.add(v);
+    if (v.transformacao !== t.tr) mud.push(`${v.nome}: ${TX[v.transformacao] ? TX[v.transformacao].r : v.transformacao || "?"} → ${TX[t.tr].r}`);
+  });
+  if (!mud.length) return null;
+  /* só troca quando cada variável do modelo declarado aparece na equação (senão a leitura não é segura) */
+  const noModelo = vars.filter(v => v.utilizada_no_modelo !== false && v.fixa !== "AREA" && v.transformacao && v.transformacao !== "NAO_UTILIZADA");
+  if (noModelo.some(v => !usadas.has(v)) && usadas.size < noModelo.length) return null;
+  m.modelo.transformacao_dependente = "LN_X";
+  r.termos.forEach(t => { const v = porNome.get(t.col); if (v) v.transformacao = t.tr; });
+  return mud;
+}
+{
+  const c0 = carregarDeLaudo;
+  carregarDeLaudo = function (j) {
+    let mud = null;
+    try { mud = transfPelaEquacao1641(j); } catch (e) { console.warn(e); mud = null; }
+    const x = c0.apply(this, arguments);
+    try {
+      if (mud && mud.length) S.avisos.push(`As transformações declaradas no laudo não batem com a equação do próprio laudo (“${String(j.metodologia.mcddm.modelo.equacao).slice(0, 60)}…”): o Módulo usou as da equação. ${mud.join("; ")}.`);
+      const c = CRIT_LAUDO1641[String(((j.metodologia || {}).mcddm || {}).inferencia ? j.metodologia.mcddm.inferencia.estimativa || "" : "").trim().toUpperCase()];
+      if (c) [S.ref, S.refArquivo].forEach(R => { if (R && /^Declarado no laudo/.test(R.rotulo || "")) R.crit = c; });
+    } catch (e) { console.warn(e); }
+    return x;
+  };
+}
+
+/* ---------- K3: provável desconto de oferta, também com R² diferente ---------- */
+function descontoPerto1641() {
+  const R = S.refArquivo, e = S.est && !S.est.erro ? S.est : null;
+  if (!R || !e || !Number.isFinite(R.central) || !/^Declarado no laudo/.test(R.rotulo || "")) return null;
+  if ((S.avisos || []).some(x => /^Desconto de oferta de /.test(x))) return null;
+  const c = critDaRef(R, e).c, calc = e.vals && e.vals[c]; if (!Number.isFinite(calc) || calc <= 0) return null;
+  const pct = (1 - R.central / calc) * 100, alvo = Math.round(pct / 5) * 5;
+  if (!(pct >= 4 && pct <= 30) || Math.abs(pct - alvo) > 1) return null;
+  return { pct, alvo, c, calc, lau: R.central };
+}
+{
+  const d0 = desenharConferir;
+  desenharConferir = function () {
+    const x = d0.apply(this, arguments);
+    try {
+      const d = descontoPerto1641(); if (!d) return x;
+      const txt = `O valor do laudo (${fmtV(d.lau)}) fica ${fmtNumAuto(Math.round(d.pct * 10) / 10)}% abaixo do calculado aqui pela ${CRIT_NOME[d.c]} (${fmtV(d.calc)}), perto de um desconto de oferta de ${d.alvo}%. Os dados gravados no laudo não trazem desconto de oferta: confira no laudo se houve desconto e em quais dados.`;
+      const box = $("#tela-conferir"); if (!box) return x;
+      let ul = [...box.querySelectorAll(".card-e")].find(c => /Causas prováveis/.test(c.textContent));
+      if (ul) ul.querySelector("ul").insertAdjacentHTML("afterbegin", `<li>${esc(txt)}</li>`);
+      else { const main = box.querySelector(".conf-main"); if (main) main.insertAdjacentHTML("beforeend", `<div class="card card-e"><h3>Causas prováveis</h3><ul class="lista"><li>${esc(txt)}</li></ul></div>`); }
+    } catch (e) { console.warn(e); }
+    return x;
+  };
+}
+
+/* ---------- U1, U4: grau e variável base na revisão automática ---------- */
+{
+  const lf0 = RA.lerFicha;
+  RA.lerFicha = function (Mx, baseInf) {
+    const usaMod = !baseInf && S.mult && Mx && (Mx.cols || []).some(c => c.nome === S.mult);
+    const F = lf0.call(this, Mx, usaMod ? S.mult : baseInf);
+    if (usaMod && F && F.base === S.mult && F.origemBase === "informada pelo revisor") F.origemBase = "a base do valor total no Módulo";
+    return F;
+  };
+  const r0 = raRodar;
+  raRodar = function () {
+    try {
+      const resp = S.ra.resp;
+      if (!resp.grau) {
+        const g = ROM1641[String((S.refArquivo && S.refArquivo.grauF) || (S.ref && /^Declarado no laudo/.test(S.ref.rotulo || "") && S.ref.grauF) || "").trim().toUpperCase()];
+        if (g) { resp.grau = g; resp.grauOrigem = "lido do laudo"; }
+      }
+    } catch (e) { console.warn(e); }
+    return r0.apply(this, arguments);
+  };
+}
+
+/* ---------- U2: "impede" do Diagnóstico tratados como achado na revisão ---------- */
+function impRebaixados1641(txt) {
+  let L = []; try { L = impedimentos1410(); } catch (e) { L = []; }
+  if (!L.length || !txt) return [];
+  const sec3 = ((txt.split(/^## 3\. IMPEDIMENTOS/m)[1] || "").split(/^## 4\./m)[0]).split("\n").filter(l => !/^No Diagnóstico do Módulo/.test(l)).join("\n");
+  const ach = (txt.match(/^ACH-\d+ — .*$/gm) || []);
+  const cols = (S.vars || []).map(v => v.col).concat(S.dep ? [S.dep.col] : []);
+  return L.map(p => {
+    const t = String(p.titulo || "");
+    const vs = cols.filter(c => t.includes(c));
+    if (vs.some(v => sec3.includes(v))) return null;                       // a revisão também impede
+    const ids = ach.filter(a => vs.length ? vs.some(v => a.includes(v)) : false).map(a => a.split(" ")[0]);
+    return { titulo: t, ids };
+  }).filter(Boolean);
+}
+{
+  const rr0 = raRelatorio;
+  raRelatorio = function (E, meta) {
+    let txt = rr0.apply(this, arguments);
+    try {
+      const R = impRebaixados1641(txt);
+      if (R.length) txt = txt.replace(/^(## 3\. IMPEDIMENTOS\n[\s\S]*?)(\n## 4\.)/m, (m, a, b) => `${a.replace(/\n+$/, "")}\nNo Diagnóstico do Módulo (modelo aberto), ${R.length} ponto(s) impedem e aqui viraram achado (regras do motor, como o impacto no valor): ${R.map(x => `${x.titulo}${x.ids.length ? ` → ${x.ids.join(", ")}` : ""}`).join("; ")}.\n${b}`);
+      /* U3: motivo de nenhum alternativo válido, no relatório */
+      const sc = sinaisContra1641(txt);
+      if (sc.length && /^Classe: NENHUM MELHOR/m.test(txt)) txt = txt.replace(/^(Classe: NENHUM MELHOR[^\n]*)$/m, `$1\nO sinal esperado lido do arquivo para ${sc.map(s => `${s.v} (${s.s})`).join(", ")} é contrário ao do modelo do laudo e derruba boa parte dos alternativos; se o sinal declarado estiver errado, o revisor pode informar o certo e refazer.`);
+    } catch (e) { console.warn(e); }
+    return txt;
+  };
+  const rs0 = raResumo;
+  raResumo = function (E) {
+    let h = rs0.apply(this, arguments);
+    try {
+      const R = impRebaixados1641(S.ra.txt);
+      if (R.length) h = h.replace(/(<span class="ra-tile-r">Impedimentos<\/span><b>0<\/b>)/, `$1<span class="small muted">o Diagnóstico mostra ${R.length}: ver seção 3</span>`);
+    } catch (e) { console.warn(e); }
+    return h;
+  };
+}
+
+/* ---------- U3: por que nenhum alternativo é válido, e "Rever sinais esperados" ---------- */
+function sinaisContra1641(txt) {
+  const out = [], vistos = new Set();
+  for (const m of String(txt || "").matchAll(/Sinal incoerente em (.+?) com [^\n]*?\(esperado ([+−-]), lido do arquivo\)/g)) {
+    if (vistos.has(m[1])) continue; vistos.add(m[1]); out.push({ v: m[1], s: m[2] === "+" ? "+" : "−" });
+  }
+  return out;
+}
+function motivosBusca1641(txt) {
+  const m = String(txt || "").match(/^Busca — [^\n]*?(\d[\d.]*) modelos avaliados; 0 válidos \(reprovados: (.*?)\)\s+—/m);
+  if (!m) return null;
+  const itens = m[2].split(/;\s*/).map(t => { const k = t.match(/^(.*):\s*([\d.]+)$/); return k ? { t: k[1], n: +k[2].replace(/\./g, "") } : null; }).filter(Boolean).sort((a, b) => b.n - a.n);
+  return { total: m[1], itens };
+}
+{
+  const co0 = raCartaoOpcoes;
+  raCartaoOpcoes = function (E) {
+    const h = co0.apply(this, arguments);
+    try {
+      if ((E.opcoes || []).length) return h;
+      const M = motivosBusca1641(S.ra.txt), sc = sinaisContra1641(S.ra.txt);
+      if (!M && !sc.length) return h;
+      const mot = M ? `<p class="small" style="margin:6px 0 0">${M.total} modelos avaliados; caíram mais por ${M.itens.slice(0, 3).map(i => `${esc(i.t)} (${fmtNumAuto(i.n)})`).join(", ")}.</p>` : "";
+      const sg = sc.length ? `<p class="small" style="margin:6px 0 0">Sinal esperado lido do arquivo e contrário ao do laudo: ${sc.map(s => `<b>${esc(s.v)}</b> (${s.s})`).join(", ")}. <button class="btn-link" data-ra1641="sinais">Rever sinais esperados</button></p>` : "";
+      return h.replace(/<\/p><\/div>$/, `</p>${mot}${sg}</div>`);
+    } catch (e) { console.warn(e); return h; }
+  };
+}
+document.addEventListener("click", async e => {
+  const t = e.target.closest && e.target.closest("[data-ra1641=sinais]"); if (!t) return;
+  const sc = sinaisContra1641(S.ra.txt); if (!sc.length) return;
+  const corpo = `${sc.map((s, i) => `<fieldset class="ra-q"><legend>${esc(s.v)}</legend><p class="small muted">Lido do arquivo: ${s.s === "+" ? "aumenta" : "diminui"} o valor unitário. No modelo do laudo, o efeito é o contrário.</p>
+    <div class="ra-op"><label><input type="radio" name="ra1641-${i}" value="1" ${s.s === "+" ? "checked" : ""}> Aumenta o valor unitário</label><label><input type="radio" name="ra1641-${i}" value="-1" ${s.s === "−" ? "checked" : ""}> Diminui o valor unitário</label><label><input type="radio" name="ra1641-${i}" value="0"> Sem expectativa</label></div></fieldset>`).join("")}`;
+  const r = await ui.modal("Revisão automática: sinais esperados", corpo, [
+    { txt: "Cancelar", valor: null },
+    { txt: "Refazer a revisão", cls: "btn-primary", valor: bg => Object.fromEntries(sc.map((s, i) => [s.v, +$(`input[name="ra1641-${i}"]:checked`, bg).value])) }
+  ], true);
+  if (!r) return;
+  S.ra.resp.sinais = { ...(S.ra.resp.sinais || {}), ...r };
+  S.ra.E = null; S.ra.txt = ""; S.ra.erro = ""; S.ra.baixado = true;
+  desenhar(false); raRodar();
+});
+
+/* ---------- Ajuda ---------- */
+{
+  const a0 = abrirAjuda;
+  abrirAjuda = function () {
+    a0.apply(this, arguments);
+    const a = ui.modalEl && $(".ajuda", ui.modalEl), ult = a && a.querySelector("p.small.muted:last-child"); if (!ult) return;
+    ult.insertAdjacentHTML("beforebegin", `<p><b>Novidades da v1.64.1:</b> laudo com a equação "VU = e^(…)" e transformações declaradas diferentes passa a usar as da equação (com aviso). O critério da estimativa declarado no laudo (moda, mediana ou média) vale na conferência, que também aponta um provável desconto de oferta não gravado nos dados. Na Revisão automática, o grau de fundamentação e a variável base vêm do laudo e do Módulo (sem perguntar), os "impede" do Diagnóstico tratados como achado são citados, e, sem alternativo válido, a revisão mostra por que os modelos caíram e deixa rever o sinal esperado lido do arquivo.</p>`);
+  };
+}
+
+
+/* =====================================================================
+   v1.64.2 (29/11/2026) — melhorias escolhidas depois dos agentes de teste
+   M1  Busca: sai a caixa "Mínimo de dados da norma" (fica sempre ligada; o nível "Atendem à NBR" já aplica o item 2 e a
+       micronumerosidade — testado: as contagens são as mesmas com ou sem a caixa).
+   M2  Salvar: .sda, .tsr, Excel e relatório do SisDEA gravam direto do menu, sem repetir a escolha na janela. O .sda usa a
+       variável base sugerida (avisa qual); "Mais opções…" abre a janela completa (formato e variável base).
+   M3  Revisão automática: o parágrafo explicativo vira dica (i). Com o grau lido do laudo (v1.64.1), a revisão roda sozinha
+       ao abrir, sem o segundo clique.
+   M4  Ajuda: "A tela" e as seções do menu descrevem o menu atual (Modelo · Dados · Testes · Busca · Revisão).
+   M1, M3 e M4 foram feitos direto no código; M2 aqui.
+   ===================================================================== */
+{
+  const e0 = escolherSalvar1450;
+  escolherSalvar1450 = function (v) {
+    if (v === "mais") { fecharPops1450(); return abrirSalvar(); }
+    if (v === "xlsx") { fecharPops1450(); return exportar(); }
+    if (v === "relsda") { fecharPops1450(); try { return exportarRelatorioSisdea(); } catch (e) { console.error(e); return ui.aviso("Não foi possível exportar o relatório", `<p>${esc(e.message || String(e))}</p>`); } }
+    if (v === "tsr" || v === "sda") {
+      let P; try { P = planoGravacao(v); } catch (e) { P = { erro: e.message }; }
+      if (P.erro) return e0.apply(this, arguments);                       // a janela mostra o motivo
+      let base = "";
+      if (v === "sda" && P.modo !== "editar") { base = baseSugerida(); if (!base) return e0.apply(this, arguments); }
+      fecharPops1450();
+      try { gravarComo(v, base); if (base) ui.toast(`Variável base do SisDEA: ${base}. Para outra, use Salvar › Mais opções…`); }
+      catch (e) { console.error(e); ui.aviso("Não foi possível gravar", `<p>${esc(e.message || String(e))}</p><p class="small muted">O arquivo aberto não foi alterado. Exporte para Excel enquanto isso.</p>`); }
+      return;
+    }
+    return e0.apply(this, arguments);
+  };
+}
+{
+  const a0 = abrirAjuda;
+  abrirAjuda = function () {
+    a0.apply(this, arguments);
+    const a = ui.modalEl && $(".ajuda", ui.modalEl), ult = a && a.querySelector("p.small.muted:last-child"); if (!ult) return;
+    ult.insertAdjacentHTML("beforebegin", `<p><b>Novidades da v1.64.2:</b> o menu Salvar grava o .sda, o .tsr e o Excel direto, sem repetir a escolha (o .sda usa a variável base sugerida; "Mais opções…" abre a janela completa). A Busca não tem mais a caixa do mínimo de dados: o nível "Atendem à NBR" sempre aplica o item 2 da norma e a micronumerosidade. A Revisão automática ficou mais enxuta, e a Ajuda descreve o menu atual.</p>`);
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.ra-i1642{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--line);color:var(--ink-3);font-size:11px;font-weight:600;font-style:normal;cursor:help;margin-left:6px;vertical-align:2px}
+label:has(> #b-nmin){display:none!important}
+.ra-i1642:hover,.ra-i1642:focus{color:var(--link);border-color:var(--link);outline:none}
 </style>`);
 
 </script>
